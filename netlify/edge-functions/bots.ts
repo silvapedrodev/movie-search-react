@@ -1,4 +1,3 @@
-import type { Config } from "@netlify/edge-functions";
 import agents from "../../agents.json" with { type: "json" };
 
 /**
@@ -49,6 +48,6 @@ export default async (request: Request) => {
   }
 };
 
-export const config: Config = {
+export const config = {
   path: "/*",
 };
