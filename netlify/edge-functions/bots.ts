@@ -1,34 +1,54 @@
-// @ts-ignore
 import type { Config } from "@netlify/edge-functions";
 import agents from "../../agents.json" with { type: "json" };
 
+/**
+ * Blocks identified crawlers on every route, including Next image optimization
+ * and API routes. This does not use geographic filtering, so the same rule is
+ * applied to requests from any country.
+ */
 export default async (request: Request) => {
+  const userAgent = request.headers.get("user-agent")?.toLowerCase() ?? "";
+  const netlifyCategory = request.headers.get("netlify-agent-category") ?? "";
 
-  // Get the user agent string of the requester
-  const ua = request.headers.get('user-agent') || '';
+  const additionalBots = [
+    "googlebot",
+    "bingbot",
+    "duckduckbot",
+    "yandexbot",
+    "baiduspider",
+    "facebookexternalhit",
+    "twitterbot",
+    "linkedinbot",
+    "slurp",
+    "semrushbot",
+    "ahrefsbot",
+    "mj12bot",
+    "dotbot",
+    "petalbot",
+    "gptbot",
+    "oai-searchbot",
+    "claudebot",
+    "claude-web",
+    "perplexitybot",
+    "google-extended",
+  ];
 
-  // Check against our list of known AI bots
-  let isBot = false;
-  agents.forEach(agent => {
-    if (ua.toLowerCase().includes(agent.toLowerCase())) {
-      isBot = true;
-      return;
-    }
-  })
+  const knownBots = [...agents, ...additionalBots];
+  const hasKnownBotUserAgent = knownBots.some((bot) =>
+    userAgent.includes(bot.toLowerCase()),
+  );
+  const isNetlifyCrawler = /^(crawler|tooling)(;|$)/i.test(netlifyCategory);
 
-  // If the requester is an AI bot, disallow with a 401
-  if(isBot) {
-    return new Response(null, { status: 401 });
-  }
-  // Otherwise, continue with the request as normal
-  else {
-    return;
+  if (hasKnownBotUserAgent || isNetlifyCrawler) {
+    return new Response("Crawler access denied.", {
+      status: 403,
+      headers: {
+        "Cache-Control": "no-store",
+      },
+    });
   }
 };
 
-// This edge function is executed for all requests across the site
 export const config: Config = {
-  // Disabled while using Netlify's User Agent Blocker extension.
-  // To re-enable this function globally, replace the line below with: path: "*",
-  path: "/__edge-bot-block-disabled__",
+  path: "/*",
 };
